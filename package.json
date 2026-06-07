@@ -1,0 +1,37 @@
+{
+  "name": "shoppinglist",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Einkaufsliste — mobile-first PWA mit deutscher Auto-Kategorisierung",
+  "workspaces": [
+    "packages/core",
+    "packages/api",
+    "packages/web"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w @shoppinglist/api\" \"npm run dev -w @shoppinglist/web\"",
+    "build": "npm run build -w @shoppinglist/web",
+    "start": "npm run start -w @shoppinglist/api",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "contract": "tsx scripts/contract-check.ts",
+    "verify": "npm run format && npm run lint && npm run typecheck && npm run test && npm run contract"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.13.0",
+    "concurrently": "^9.0.1",
+    "eslint": "^9.13.0",
+    "prettier": "^3.3.3",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.11.0",
+    "vitest": "^2.1.4"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules
+dist
+dev-dist
+package-lock.json
+*.svg
+
+# Vom Nutzer hinterlegte Konventionsvorlage — unverändert lassen.
+software-repo-prompt.md

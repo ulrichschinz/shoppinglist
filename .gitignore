@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dev-dist/
+*.local
+.DS_Store
+
+# SQLite data (runtime)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Editor / OS
+.vscode/
+.idea/

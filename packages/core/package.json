@@ -1,0 +1,13 @@
+{
+  "name": "@shoppinglist/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reine Domäne: Typen, Kategorien und deutsche Auto-Kategorisierung (kein I/O).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
