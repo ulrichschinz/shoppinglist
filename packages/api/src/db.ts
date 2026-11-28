@@ -45,6 +45,30 @@ function rowToItem(row: ItemRow): Item {
   };
 }
 
+/** Eine Geräte-Sitzung. Das Token selbst wird nie gespeichert, nur sein Hash. */
+export interface SessionRecord {
+  id: string;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+interface SessionRow {
+  id: string;
+  user_agent: string | null;
+  created_at: string;
+  last_seen_at: string;
+}
+
+function rowToSession(row: SessionRow): SessionRecord {
+  return {
+    id: row.id,
+    userAgent: row.user_agent,
+    createdAt: row.created_at,
+    lastSeenAt: row.last_seen_at,
+  };
+}
+
 export interface ShoppingDb {
   listItems(includeDone: boolean): Item[];
   getItem(id: string): Item | undefined;
@@ -52,6 +76,13 @@ export interface ShoppingDb {
   patchItem(id: string, patch: ItemPatch): Item | undefined;
   softDeleteItem(id: string): boolean;
   listCategories(): typeof CATEGORIES;
+  createSession(input: { tokenHash: string; epoch: string; userAgent: string | null }): string;
+  findSession(tokenHash: string): SessionRecord | undefined;
+  touchSession(id: string): void;
+  listSessions(): SessionRecord[];
+  deleteSession(id: string): boolean;
+  /** Entfernt Sitzungen eines früheren Passworts (epoch = Fingerabdruck des Passworts). */
+  deleteSessionsExceptEpoch(epoch: string): void;
   close(): void;
 }
 
@@ -88,6 +119,15 @@ export function createDb(path: string): ShoppingDb {
     CREATE TABLE IF NOT EXISTS learned_overrides (
       name_normalized TEXT PRIMARY KEY,
       category_id     TEXT NOT NULL REFERENCES categories(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id           TEXT PRIMARY KEY,
+      token_hash   TEXT NOT NULL UNIQUE,
+      epoch        TEXT NOT NULL,
+      user_agent   TEXT,
+      created_at   TEXT NOT NULL,
+      last_seen_at TEXT NOT NULL
     );
 
     CREATE INDEX IF NOT EXISTS idx_items_active ON items(deleted_at, category_id, position);
@@ -129,6 +169,16 @@ export function createDb(path: string): ShoppingDb {
     `INSERT INTO learned_overrides (name_normalized, category_id) VALUES (?, ?)
      ON CONFLICT(name_normalized) DO UPDATE SET category_id = excluded.category_id`,
   );
+
+  const insertSession = db.prepare(
+    `INSERT INTO sessions (id, token_hash, epoch, user_agent, created_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const selectSessionByHash = db.prepare(`SELECT * FROM sessions WHERE token_hash = ?`);
+  const selectSessions = db.prepare(`SELECT * FROM sessions ORDER BY last_seen_at DESC`);
+  const touchSession = db.prepare(`UPDATE sessions SET last_seen_at = ? WHERE id = ?`);
+  const deleteSession = db.prepare(`DELETE FROM sessions WHERE id = ?`);
+  const deleteOtherEpochs = db.prepare(`DELETE FROM sessions WHERE epoch <> ?`);
 
   /** Lernende Kategorisierung: zuerst gemerkte Korrektur, sonst Wörterbuch. */
   function resolveCategory(name: string): string {
@@ -199,6 +249,34 @@ export function createDb(path: string): ShoppingDb {
 
     listCategories() {
       return CATEGORIES;
+    },
+
+    createSession({ tokenHash, epoch, userAgent }) {
+      const id = randomUUID();
+      const now = new Date().toISOString();
+      insertSession.run(id, tokenHash, epoch, userAgent, now, now);
+      return id;
+    },
+
+    findSession(tokenHash) {
+      const row = selectSessionByHash.get(tokenHash) as unknown as SessionRow | undefined;
+      return row ? rowToSession(row) : undefined;
+    },
+
+    touchSession(id) {
+      touchSession.run(new Date().toISOString(), id);
+    },
+
+    listSessions() {
+      return (selectSessions.all() as unknown as SessionRow[]).map(rowToSession);
+    },
+
+    deleteSession(id) {
+      return Number(deleteSession.run(id).changes) > 0;
+    },
+
+    deleteSessionsExceptEpoch(epoch) {
+      deleteOtherEpochs.run(epoch);
     },
 
     close() {

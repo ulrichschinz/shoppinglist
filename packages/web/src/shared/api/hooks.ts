@@ -1,9 +1,60 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { categorize, type Category, type Item, type ItemPatch } from '@shoppinglist/core';
+import {
+  categorize,
+  type AuthSession,
+  type Category,
+  type Device,
+  type Item,
+  type ItemPatch,
+} from '@shoppinglist/core';
 import { api } from './client.js';
 
 const ITEMS_KEY = ['items'] as const;
 const CATEGORIES_KEY = ['categories'] as const;
+export const SESSION_KEY = ['session'] as const;
+const DEVICES_KEY = ['devices'] as const;
+
+/** Anmeldestatus dieses Geräts. Offline liefert der Service Worker den letzten Stand. */
+export function useSession() {
+  return useQuery<AuthSession>({
+    queryKey: SESSION_KEY,
+    queryFn: api.session,
+    staleTime: Infinity,
+  });
+}
+
+/** Einmaliger Login; danach hält das Cookie das Gerät dauerhaft angemeldet. */
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (password: string) => api.login(password),
+    onSuccess: (session) => {
+      qc.setQueryData<AuthSession>(SESSION_KEY, session);
+      return qc.invalidateQueries();
+    },
+  });
+}
+
+export function useDevices() {
+  return useQuery<Device[]>({ queryKey: DEVICES_KEY, queryFn: api.listDevices });
+}
+
+/** Gerät abmelden. Trifft es das eigene, landet die App wieder auf dem Login. */
+export function useRemoveDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (device: Device) => api.removeDevice(device.id),
+    onSuccess: async (_res, device) => {
+      if (!device.current) return qc.invalidateQueries({ queryKey: DEVICES_KEY });
+      // Eigene Abmeldung: offline gecachte Listen-Daten nicht auf dem Gerät zurücklassen.
+      await globalThis.caches?.delete('api-cache').catch(() => undefined);
+      // Erst den Status setzen (schaltet auf den Login um), dann den Rest verwerfen.
+      // qc.clear() würde auch die Session-Query entfernen und die App bekäme nichts mit.
+      qc.setQueryData<AuthSession>(SESSION_KEY, { authRequired: true, authenticated: false });
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
+    },
+  });
+}
 
 export function useCategories() {
   return useQuery<Category[]>({

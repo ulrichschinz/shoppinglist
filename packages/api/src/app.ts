@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { createDb, type ShoppingDb } from './db.js';
+import { registerAuth, type AuthOptions } from './auth.js';
 import { registerItemRoutes } from './routes/items.js';
 import { registerCategoryRoutes } from './routes/categories.js';
 
@@ -12,6 +13,8 @@ export interface BuildAppOptions {
   db?: ShoppingDb;
   /** Statisches Frontend ausliefern (Produktion). Default: true, falls dist existiert. */
   serveStatic?: boolean;
+  /** Passwortschutz für /api. Ohne Angabe läuft die API offen (Entwicklung, Tests). */
+  auth?: AuthOptions;
 }
 
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
@@ -20,6 +23,8 @@ export function buildApp(opts: BuildAppOptions = {}): { app: FastifyInstance; db
   const db = opts.db ?? createDb(process.env.DB_PATH ?? join(process.cwd(), 'data', 'app.db'));
   const app = Fastify({ logger: false });
 
+  // Zuerst registrieren: der Auth-Hook schützt alle /api-Routen.
+  registerAuth(app, db, opts.auth);
   registerItemRoutes(app, db);
   registerCategoryRoutes(app, db);
 

@@ -40,3 +40,20 @@ export interface ItemPatch {
   inCart?: boolean;
   position?: number;
 }
+
+/** Anmeldestatus des aktuellen Geräts (GET /api/auth/session). */
+export interface AuthSession {
+  /** false = Server läuft ohne Passwort (lokale Entwicklung) */
+  authRequired: boolean;
+  authenticated: boolean;
+}
+
+/** Ein dauerhaft angemeldetes Gerät (GET /api/auth/devices). */
+export interface Device {
+  id: string;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  /** true = das Gerät, das gerade anfragt */
+  current: boolean;
+}
